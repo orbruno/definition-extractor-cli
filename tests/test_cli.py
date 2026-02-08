@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 import yaml
 from click.testing import CliRunner
 
@@ -11,9 +12,6 @@ from definition_extractor_cli.main import cli
 @pytest.fixture
 def runner():
     return CliRunner()
-
-
-import pytest
 
 
 class TestInitCommand:
