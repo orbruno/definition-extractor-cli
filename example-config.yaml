@@ -1,0 +1,40 @@
+project:
+  name: "Circular Economy Knowledge Extraction"
+  description: "Extract definitions and examples for CE concepts from ISO standards and academic papers"
+
+settings:
+  min_confidence: 0.5
+  max_sections_per_concept: 5
+  output_dir: "./output"
+
+source_types:
+  - name: standard
+    authority_score: 0.95
+    patterns: ["ISO-*", "standard-*"]
+  - name: academic
+    authority_score: 0.85
+    patterns: ["paper-*", "journal-*"]
+  - name: general
+    authority_score: 0.65
+    patterns: ["*"]
+
+concepts:
+  - name: circular_economy
+    display_name: "Circular Economy"
+    keywords: ["circular economy", "circularity", "circular systems"]
+    knowledge_types: [definition, example]
+
+  - name: circular_procurement
+    display_name: "Circular Procurement"
+    keywords: ["circular procurement", "green procurement", "GPP", "sustainable procurement"]
+    knowledge_types: [definition, example]
+
+  - name: recycling
+    display_name: "Recycling"
+    keywords: ["recycling", "material recovery", "waste recovery"]
+    knowledge_types: [definition, example]
+
+  - name: design_for_circularity
+    display_name: "Design for Circularity"
+    keywords: ["design for circularity", "eco-design", "circular design", "design for disassembly"]
+    knowledge_types: [definition]
