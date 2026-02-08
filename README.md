@@ -103,7 +103,3 @@ Results are written to `extraction_results.json`:
   }
 }
 ```
-
-## Extracted from
-
-Originally extracted from the Sitra/CSCP Circular Economy knowledge extraction pipeline and generalized to be domain-agnostic.
