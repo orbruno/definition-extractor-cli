@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from definition_extractor_cli.processor import PDFProcessor
+from definition_extractor_cli.processor import PDFProcessor, ProcessingError
 
 
 @pytest.fixture
@@ -20,8 +20,8 @@ class TestPDFProcessor:
         assert processor.cache_dir.exists()
 
     def test_process_pdf_missing_file(self, processor: PDFProcessor, tmp_path: Path):
-        result = processor.process_pdf(tmp_path / "nonexistent.pdf")
-        assert result is None
+        with pytest.raises(ProcessingError, match="PDF not found"):
+            processor.process_pdf(tmp_path / "nonexistent.pdf")
 
     def test_group_chunks_by_section(self, processor: PDFProcessor):
         chunks = [

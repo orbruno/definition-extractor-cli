@@ -7,7 +7,7 @@ the YAML config, making this fully domain-agnostic.
 """
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 
@@ -16,22 +16,7 @@ from .models import KnowledgeType
 
 logger = logging.getLogger(__name__)
 
-# Lazy import for sentence-transformers
-_model = None
-
 MODEL_NAME = "paraphrase-multilingual-mpnet-base-v2"
-
-
-def _get_model():
-    """Lazy load the embedding model."""
-    global _model
-    if _model is None:
-        from sentence_transformers import SentenceTransformer
-
-        logger.info(f"Loading embedding model: {MODEL_NAME}")
-        _model = SentenceTransformer(MODEL_NAME)
-        logger.info("Model loaded successfully")
-    return _model
 
 
 # Built-in knowledge type descriptions (domain-agnostic, multilingual)
@@ -84,15 +69,16 @@ class SectionMatcher:
     2. Section -> Concept (from config keywords)
     """
 
-    def __init__(self, config: ProjectConfig):
+    def __init__(self, config: ProjectConfig, model: Any = None):
         """
         Initialize matcher with concept keywords from config.
 
         Args:
             config: Project configuration with concept definitions.
+            model: Optional pre-loaded SentenceTransformer model (for testing/DI).
         """
         self.config = config
-        self.model = _get_model()
+        self.model = model or self._load_model()
 
         logger.info("Pre-computing knowledge type embeddings...")
         self.knowledge_type_embeddings = self._compute_knowledge_embeddings()
@@ -102,6 +88,16 @@ class SectionMatcher:
         logger.info(
             f"Pre-computed embeddings for {len(self.concept_embeddings)} concepts"
         )
+
+    @staticmethod
+    def _load_model():
+        """Lazy-load the SentenceTransformer embedding model."""
+        from sentence_transformers import SentenceTransformer
+
+        logger.debug(f"Loading embedding model: {MODEL_NAME}")
+        model = SentenceTransformer(MODEL_NAME)
+        logger.debug("Model loaded successfully")
+        return model
 
     def _compute_knowledge_embeddings(self) -> dict[KnowledgeType, np.ndarray]:
         """Pre-compute embeddings for knowledge type descriptions."""
@@ -202,7 +198,7 @@ class SectionMatcher:
         sections: dict[str, list[dict]],
         knowledge_threshold: float = 0.35,
         concept_threshold: float = 0.40,
-    ) -> dict[str, list[dict[str, any]]]:
+    ) -> dict[str, list[dict[str, Any]]]:
         """
         Combined matching: find which sections are relevant for each concept+type pair.
 

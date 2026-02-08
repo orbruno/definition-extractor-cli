@@ -29,9 +29,11 @@ def save_results(result: ExtractionResult, output_dir: Path) -> Path:
 
     output_path = output_dir / "extraction_results.json"
 
-    result.compute_statistics()
-
     data = result.model_dump(mode="json")
+    data["statistics"] = result.statistics
+    for concept_data, concept_obj in zip(data["concepts"], result.concepts):
+        concept_data["best_definition"] = concept_obj.best_definition
+        concept_data["best_confidence"] = concept_obj.best_confidence
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)

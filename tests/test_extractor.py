@@ -3,12 +3,18 @@
 These tests mock the BAML client since they shouldn't call the actual LLM.
 """
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
 from definition_extractor_cli.config import ProjectConfig
 from definition_extractor_cli.extractor import DefinitionExtractor
+
+
+@pytest.fixture
+def mock_baml_client():
+    """Mock BAML client for DI."""
+    return MagicMock()
 
 
 @pytest.fixture
@@ -43,15 +49,12 @@ def mock_baml_example_result():
 
 
 class TestDefinitionExtractor:
-    @patch("definition_extractor_cli.extractor._get_baml_client")
     def test_extract_definitions(
-        self, mock_get_client, sample_config: ProjectConfig, mock_baml_def_result
+        self, sample_config: ProjectConfig, mock_baml_client, mock_baml_def_result
     ):
-        mock_client = MagicMock()
-        mock_client.ExtractDefinitions.return_value = mock_baml_def_result
-        mock_get_client.return_value = mock_client
+        mock_baml_client.ExtractDefinitions.return_value = mock_baml_def_result
 
-        extractor = DefinitionExtractor(sample_config)
+        extractor = DefinitionExtractor(sample_config, baml_client=mock_baml_client)
 
         defs = extractor._extract_definitions(
             section_text="Concept One is defined as the process of alpha transformation.",
@@ -65,15 +68,12 @@ class TestDefinitionExtractor:
         assert defs[0].concept_name == "concept_one"
         assert defs[0].confidence == pytest.approx(0.9 * 0.95, abs=0.001)
 
-    @patch("definition_extractor_cli.extractor._get_baml_client")
     def test_extract_examples(
-        self, mock_get_client, sample_config: ProjectConfig, mock_baml_example_result
+        self, sample_config: ProjectConfig, mock_baml_client, mock_baml_example_result
     ):
-        mock_client = MagicMock()
-        mock_client.ExtractExamples.return_value = mock_baml_example_result
-        mock_get_client.return_value = mock_client
+        mock_baml_client.ExtractExamples.return_value = mock_baml_example_result
 
-        extractor = DefinitionExtractor(sample_config)
+        extractor = DefinitionExtractor(sample_config, baml_client=mock_baml_client)
 
         examples = extractor._extract_examples(
             section_text="Company X applied concept one in 2023.",
@@ -87,9 +87,8 @@ class TestDefinitionExtractor:
         assert examples[0].concept_name == "concept_one"
         assert examples[0].confidence == pytest.approx(0.8 * 0.85, abs=0.001)
 
-    @patch("definition_extractor_cli.extractor._get_baml_client")
     def test_confidence_filtering(
-        self, mock_get_client, sample_config: ProjectConfig
+        self, sample_config: ProjectConfig, mock_baml_client
     ):
         """Items below min_confidence should be filtered out."""
         mock_def = MagicMock()
@@ -102,11 +101,9 @@ class TestDefinitionExtractor:
         mock_result = MagicMock()
         mock_result.definitions = [mock_def]
 
-        mock_client = MagicMock()
-        mock_client.ExtractDefinitions.return_value = mock_result
-        mock_get_client.return_value = mock_client
+        mock_baml_client.ExtractDefinitions.return_value = mock_result
 
-        extractor = DefinitionExtractor(sample_config)
+        extractor = DefinitionExtractor(sample_config, baml_client=mock_baml_client)
 
         defs = extractor._extract_definitions(
             section_text="Low quality content",
@@ -118,18 +115,15 @@ class TestDefinitionExtractor:
 
         assert len(defs) == 0
 
-    @patch("definition_extractor_cli.extractor._get_baml_client")
     def test_extract_from_matches(
         self,
-        mock_get_client,
         sample_config: ProjectConfig,
+        mock_baml_client,
         mock_baml_def_result,
     ):
-        mock_client = MagicMock()
-        mock_client.ExtractDefinitions.return_value = mock_baml_def_result
-        mock_get_client.return_value = mock_client
+        mock_baml_client.ExtractDefinitions.return_value = mock_baml_def_result
 
-        extractor = DefinitionExtractor(sample_config)
+        extractor = DefinitionExtractor(sample_config, baml_client=mock_baml_client)
 
         matches = {
             "concept_one": [
@@ -151,14 +145,11 @@ class TestDefinitionExtractor:
         assert len(results["concept_one"].definitions) == 1
         assert results["concept_one"].best_definition is not None
 
-    @patch("definition_extractor_cli.extractor._get_baml_client")
-    def test_baml_error_handled(self, mock_get_client, sample_config: ProjectConfig):
+    def test_baml_error_handled(self, sample_config: ProjectConfig, mock_baml_client):
         """BAML errors should be caught, not crash the extractor."""
-        mock_client = MagicMock()
-        mock_client.ExtractDefinitions.side_effect = RuntimeError("API error")
-        mock_get_client.return_value = mock_client
+        mock_baml_client.ExtractDefinitions.side_effect = RuntimeError("API error")
 
-        extractor = DefinitionExtractor(sample_config)
+        extractor = DefinitionExtractor(sample_config, baml_client=mock_baml_client)
 
         defs = extractor._extract_definitions(
             section_text="Some text",

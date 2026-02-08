@@ -113,7 +113,7 @@ def extract(pdf_dir: Path, config_path: Path, output_dir: Path | None, dry_run: 
         return
 
     # Phase 3: LLM extraction
-    if not os.environ.get("GOOGLE_API_KEY"):
+    if not os.environ.get("GOOGLE_API_KEY", "").strip():
         console.print("[red]GOOGLE_API_KEY environment variable is not set.[/red]")
         console.print("Set it to use Gemini for extraction, or use --dry-run to skip LLM calls.")
         sys.exit(1)
@@ -147,7 +147,6 @@ def extract(pdf_dir: Path, config_path: Path, output_dir: Path | None, dry_run: 
                         examples=[*existing.examples, *result.examples],
                         sources=[*existing.sources, *result.sources],
                     )
-                    concept_results[name].compute_best()
 
             progress.update(task, completed=True)
 
@@ -217,8 +216,6 @@ def _print_match_summary(all_matches: dict, config) -> None:
 
 def _print_results_summary(result: ExtractionResult) -> None:
     """Print extraction results summary table."""
-    result.compute_statistics()
-
     table = Table(title="Extraction Results")
     table.add_column("Concept", style="cyan")
     table.add_column("Definitions", justify="right")

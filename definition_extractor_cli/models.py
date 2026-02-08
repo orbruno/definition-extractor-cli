@@ -70,20 +70,20 @@ class ConceptResult(BaseModel):
     definitions: list[ExtractedDefinition] = Field(default_factory=list)
     examples: list[ExtractedExample] = Field(default_factory=list)
     sources: list[SourceAttribution] = Field(default_factory=list)
-    best_definition: Optional[str] = Field(
-        None, description="Highest-confidence definition text"
-    )
-    best_confidence: float = Field(
-        default=0.0, description="Confidence of best definition"
-    )
 
-    def compute_best(self) -> None:
-        """Set best_definition and best_confidence from definitions list."""
+    @property
+    def best_definition(self) -> Optional[str]:
+        """Highest-confidence definition text (computed)."""
         if not self.definitions:
-            return
-        best = max(self.definitions, key=lambda d: d.confidence)
-        self.best_definition = best.definition_text
-        self.best_confidence = best.confidence
+            return None
+        return max(self.definitions, key=lambda d: d.confidence).definition_text
+
+    @property
+    def best_confidence(self) -> float:
+        """Confidence of best definition (computed)."""
+        if not self.definitions:
+            return 0.0
+        return max(self.definitions, key=lambda d: d.confidence).confidence
 
 
 class ExtractionResult(BaseModel):
@@ -96,18 +96,15 @@ class ExtractionResult(BaseModel):
     )
     sources_processed: int = Field(default=0)
     concepts: list[ConceptResult] = Field(default_factory=list)
-    statistics: dict = Field(default_factory=dict)
 
-    def compute_statistics(self) -> None:
-        """Compute summary statistics."""
+    @property
+    def statistics(self) -> dict:
+        """Computed summary statistics."""
         total_defs = sum(len(c.definitions) for c in self.concepts)
         total_examples = sum(len(c.examples) for c in self.concepts)
-        total_sources = len(
-            {s.source_file for c in self.concepts for s in c.sources}
-        )
         total_sections = sum(len(c.sources) for c in self.concepts)
 
-        self.statistics = {
+        return {
             "total_concepts": len(self.concepts),
             "total_definitions": total_defs,
             "total_examples": total_examples,

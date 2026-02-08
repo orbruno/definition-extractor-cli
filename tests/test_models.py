@@ -65,13 +65,12 @@ class TestSourceAttribution:
 
 
 class TestConceptResult:
-    def test_compute_best_empty(self):
+    def test_best_definition_empty(self):
         c = ConceptResult(concept_name="test", display_name="Test")
-        c.compute_best()
         assert c.best_definition is None
         assert c.best_confidence == 0.0
 
-    def test_compute_best_with_definitions(self):
+    def test_best_definition_picks_highest_confidence(self):
         c = ConceptResult(
             concept_name="test",
             display_name="Test",
@@ -93,13 +92,12 @@ class TestConceptResult:
                 ),
             ],
         )
-        c.compute_best()
         assert c.best_definition == "High confidence def"
         assert c.best_confidence == 0.9
 
 
 class TestExtractionResult:
-    def test_compute_statistics(self):
+    def test_statistics_property(self):
         result = ExtractionResult(
             project_name="Test",
             sources_processed=2,
@@ -140,7 +138,6 @@ class TestExtractionResult:
                 ),
             ],
         )
-        result.compute_statistics()
 
         assert result.statistics["total_concepts"] == 2
         assert result.statistics["total_definitions"] == 3

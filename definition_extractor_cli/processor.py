@@ -16,20 +16,9 @@ from .config import ProjectConfig
 
 logger = logging.getLogger(__name__)
 
-# Lazy import for Docling to avoid slow startup
-_converter = None
 
-
-def _get_converter():
-    """Lazy load the Docling DocumentConverter."""
-    global _converter
-    if _converter is None:
-        from docling.document_converter import DocumentConverter
-
-        logger.info("Initializing Docling DocumentConverter...")
-        _converter = DocumentConverter()
-        logger.info("DocumentConverter initialized")
-    return _converter
+class ProcessingError(Exception):
+    """Raised when PDF processing fails."""
 
 
 class PDFProcessor:
@@ -43,19 +32,26 @@ class PDFProcessor:
     - Source type detection via config patterns
     """
 
-    def __init__(self, config: ProjectConfig, cache_dir: Optional[Path] = None):
+    def __init__(
+        self,
+        config: ProjectConfig,
+        cache_dir: Optional[Path] = None,
+        converter: Any = None,
+    ):
         """
         Initialize PDF processor.
 
         Args:
             config: Project configuration for source type patterns.
             cache_dir: Directory for cached Docling JSON. Defaults to {output_dir}/.cache/
+            converter: Optional Docling DocumentConverter instance (for testing/DI).
         """
         self.config = config
         self.cache_dir = cache_dir or Path(config.settings.output_dir) / ".cache"
         self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self._converter = converter
 
-    def process_pdf(self, pdf_path: Path) -> Optional[dict[str, list[dict]]]:
+    def process_pdf(self, pdf_path: Path) -> dict[str, list[dict]]:
         """
         Process a single PDF and return grouped sections.
 
@@ -63,11 +59,13 @@ class PDFProcessor:
             pdf_path: Path to the PDF file.
 
         Returns:
-            Dict of {section_name: [chunks]} or None if processing failed.
+            Dict of {section_name: [chunks]}.
+
+        Raises:
+            ProcessingError: If the PDF cannot be found or processed.
         """
         if not pdf_path.exists():
-            logger.error(f"PDF not found: {pdf_path}")
-            return None
+            raise ProcessingError(f"PDF not found: {pdf_path}")
 
         cache_path = self._get_cache_path(pdf_path)
 
@@ -77,7 +75,7 @@ class PDFProcessor:
 
         logger.info(f"Processing PDF with Docling: {pdf_path.name}")
         try:
-            converter = _get_converter()
+            converter = self._get_converter()
             result = converter.convert(str(pdf_path))
             doc = result.document
 
@@ -91,9 +89,10 @@ class PDFProcessor:
             )
             return sections
 
+        except ProcessingError:
+            raise
         except Exception as e:
-            logger.error(f"Docling processing failed for {pdf_path.name}: {e}")
-            return None
+            raise ProcessingError(f"Docling processing failed for {pdf_path.name}: {e}") from e
 
     def process_directory(self, pdf_dir: Path) -> dict[str, dict[str, list[dict]]]:
         """
@@ -112,9 +111,12 @@ class PDFProcessor:
 
         results: dict[str, dict[str, list[dict]]] = {}
         for pdf_path in pdf_files:
-            sections = self.process_pdf(pdf_path)
-            if sections:
+            try:
+                sections = self.process_pdf(pdf_path)
                 results[pdf_path.name] = sections
+            except ProcessingError as e:
+                logger.error(str(e))
+                continue
 
         return results
 
@@ -135,6 +137,16 @@ class PDFProcessor:
                 "authority_score": source_type.authority_score,
             }
         return {"source_type": "unknown", "authority_score": 0.5}
+
+    def _get_converter(self) -> Any:
+        """Lazy load the Docling DocumentConverter on first use."""
+        if self._converter is None:
+            from docling.document_converter import DocumentConverter
+
+            logger.debug("Initializing Docling DocumentConverter...")
+            self._converter = DocumentConverter()
+            logger.debug("DocumentConverter initialized")
+        return self._converter
 
     def _extract_chunks(self, doc: Any) -> list[dict]:
         """Extract text chunks from a Docling document object."""
@@ -198,7 +210,7 @@ class PDFProcessor:
 
     def _get_cache_path(self, pdf_path: Path) -> Path:
         """Generate a cache file path based on PDF content hash."""
-        file_hash = hashlib.md5(pdf_path.read_bytes()).hexdigest()[:12]
+        file_hash = hashlib.sha256(pdf_path.read_bytes()).hexdigest()[:12]
         return self.cache_dir / f"{pdf_path.stem}_{file_hash}.json"
 
     def _save_cache(self, cache_path: Path, chunks: list[dict]) -> None:

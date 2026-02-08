@@ -6,7 +6,7 @@ from matched sections. Concept hints come from the YAML config.
 """
 
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from .config import ProjectConfig
 from .models import (
@@ -18,20 +18,6 @@ from .models import (
 
 logger = logging.getLogger(__name__)
 
-# Lazy import for BAML client
-_baml_client = None
-
-
-def _get_baml_client():
-    """Lazy load the BAML client."""
-    global _baml_client
-    if _baml_client is None:
-        from .baml_client.baml_client import b
-
-        _baml_client = b
-        logger.info("BAML client loaded")
-    return _baml_client
-
 
 class DefinitionExtractor:
     """
@@ -41,12 +27,13 @@ class DefinitionExtractor:
     extracted items to the correct concepts.
     """
 
-    def __init__(self, config: ProjectConfig):
+    def __init__(self, config: ProjectConfig, baml_client: Any = None):
         """
         Initialize extractor.
 
         Args:
             config: Project configuration with concept definitions.
+            baml_client: Optional pre-loaded BAML client (for testing/DI).
         """
         self.config = config
         self.min_confidence = config.settings.min_confidence
@@ -54,7 +41,15 @@ class DefinitionExtractor:
             f"{c.name} ({c.display_name}): {', '.join(c.keywords)}"
             for c in config.concepts
         ]
-        self.baml = _get_baml_client()
+        self.baml = baml_client or self._load_baml_client()
+
+    @staticmethod
+    def _load_baml_client():
+        """Lazy-load the BAML client."""
+        from .baml_client.baml_client import b
+
+        logger.info("BAML client loaded")
+        return b
 
     def extract_from_matches(
         self,
@@ -129,9 +124,6 @@ class DefinitionExtractor:
                         section_text, section_name, filename, source_type, authority_score
                     )
                     concept_result.examples.extend(examples)
-
-        for concept_result in results.values():
-            concept_result.compute_best()
 
         return results
 

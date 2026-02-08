@@ -13,7 +13,7 @@ from definition_extractor_cli.models import KnowledgeType
 import numpy as np
 
 
-class TestCosineSimlarity:
+class TestCosineSimilarity:
     def test_identical_vectors(self):
         vec = np.array([1.0, 2.0, 3.0])
         result = _cosine_similarity(vec, vec.reshape(1, -1))
